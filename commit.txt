@@ -1,0 +1,3 @@
+CAI =  python face_detection.py
+
+files = python capture_dataset.py --name "Tumharanaam" --count 30

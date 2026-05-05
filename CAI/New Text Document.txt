@@ -1,0 +1,94 @@
+Q1: What video processing library you implemented and which localization model did you apply?
+
+ANS
+**OpenCV – Video Processing Library **
+All video I/O have been handled using OpenCV as follows:
+
+cv2. Reads the mp4 frame by frame using VideoCapture`
+cv2. VideoWriter allows you to re-encode annotated frames into an MP4 output
+cv2. rectangle and cv2. draws bounding boxes and labels onto each frame using cv2.imshowFace Detection Model → MediaPipe BlazeFace (by Google) The MediaPipeFaceDetectionsolution is based on the lightweight MobileNet-based Single Shot Detector (SSD) this architecture, called as **BlazeFace**. Specifically: Face recognition model : -model_selection=1` (for the full-range model) which is optimized against faces distanced up to ~5m
+The model predicts the ground truth as normalized relative bounding box coordinates (xmin, ymin, width, height) within a normalized 3D volume [0, 1], which were converted to absolute pixels at frame resolution as explained above.
+For each detection it also reports 6 facial keypoints (eyes, nose, ears and mouth) but here only the bounding box was used
+Q2: With all the resources, time or data in the world, what could you have done differently?
+
+ANS
+
+If I had all of the resources required, I would improve the pipeline by:
+
+Detector improvement → RetinaFace or SCRFD
+RetinaFace is a multi-task learning framework to jointly detect face and predict 5 facial landmarks. Its advantage over BlazeFace is especially evident on occluded, small or tilted faces. SCRFD (Sample and Computation Redistribution) is even faster on some benchmarks, e.g. WiderFace although achieving higher accuracy.
+Note: For 2D Object Detection the simplest solution can be to use an object tracker like →DeepSORT,ByteTrack,EdgeTracker
+Instead of detecting separately per frame, I would add a tracking component. DeepSORT assigns a unique ID to each face using a Kalman filter (motion prediction) + a Re-ID feature extractor (appearance matching). It eliminates "box flicker," and allows us to know which face is which throughout the whole video.
+Face Recognition Layer
+Then, on top of detection, I would add ArcFace or FaceNet to embed every detected face into 128/512-dim vector so that the characters can be labelled with their respective names — no more anonymous bounding boxes.
+Training on Domain-Specific Data
+If your video has hard conditions (low light, part occlusion, cartoon/animated faces), then fine-tuning SCRFD on a custom labeled dataset will boost the precision/recall quite significantly.
+GPU-Accelerated Inference with TensorRT
+This means by converting the model to TensorRT FP16 format and running on an NVIDIA GPU, it could run in real-time at 4K resolution with virtually no latency.
+Q3:Real-life examples of Object detection/Localisation. If you has a project work for these you can also mention that problem statement as well.
+
+ANS
+
+Real-life Use Cases:
+
+Domain	Use Case
+Security & Surveillance	Detects Intruders, Unauthorized persons, or Abandoned objects in CCTV footage with real-time analytics
+Autonomous cars	Identify pedestrians, vehicles, street signs, and roads to navigate safely (For example: YOLO/Faster R-CNN approach used by Tesla/Waymo)
+Retail Analytics	Counting customers, Product Placement detection, tracking shopper attention in store aisles
+Healthcare / Medical Imaging	Identification of tumors, lesions or anomalies in X-rays and MRI images (e.g., Detection of COVID-19 regions in a CT scan)
+Agriculture	Identifying sick plants, counting fruit in orchards, livestock monitoring using aerial imagery
+Sports Analytics: Ball and player tracking switched to frame level to calculate heat maps, pass networks and movement statistics	
+Face Recognition Attendance	Localizing Employee's Face at Entry Points and Recognizes Them Without Any Physical ID Card
+
+Personal Project (if applicable):
+
+Problem Statement∶ I worked on Unauthorized person detection and tracking in a college campus security system project to detect people entering restricted areas without permission. For person detection in IP camera feeds, we used YOLOv8 to perform real-time object detection and alert was generated if the detected bounding box overlapped with a predefined restricted polygon zone. First up was the task of minimizing false detects in crowded corridors while keeping latency per frame to be <100ms.
+
+Q4: Describe the ResNet model architecture in brief.
+
+ANS
+
+ResNet (Residual Network): First proposed by He et al. won the ImageNet LSVRC competition in 2015 and achieved a1, 3.57% top-5 error (Microsoft Research)).
+The Core Problem It Solves:
+For deep networks (>=50 layers) gradients tend to die out while backpropagating — weight updates for early networks become almost 0 and they stop learning. But ResNet solves that with skip connections (residual connections).
+The Residual Block:
+
+Input (x)
+   │
+├──────────────────────────────┐
+│ Roborm (V, H)    │  ← skip / shortcut connection
+▼                                │
+Weight Layer (Conv 3×3)           ├─
+▼                              │
+Batch Normalization               |
+Name                              │                                              
+ReLU Activation                  
+NEWSPAPER:                   ▼                              │
+Weight Layer (3×3 convolution)           │
+ue0a ├──────────────────────────────┤ Infinity train      |
+BatchNormalization             │
+That means: ▼                              │
++  ◄────────────────────────── ┘
+   ▼
+ReLU
+   ▼
+Output: F(x) + x
+
+Rather than learning H(x) directly, the block is actually learning a residual, F(x) = H(x) − x, and the full output will be F(x) + x.
+Why this works:
+
+Block can learn F(x) = 0 i.e., if a layer is redundant then output will also be x (identity mapping)
+Gradients travel through skip path directly→ no vanishing gradient (none traverses to weight layers)
+Supports stable training of 50, 101 even for a 152 layers networks.
+
+ResNet Variants:
+
+Table 1: Overview of all the models, with number of layers and single crop ImageNet top-1 accuracy numbers.
+|-------|--------|--------------------------|
+| ResNet-18 | 18 | ~70% |
+| ResNet-50 | 50 | ~76% |
+| ResNet-101 | 101 | ~77.4% |
+| ResNet-152 | 152 | ~78.3% |
+Bottleneck Block (used in ResNet-50+):
+Bottleneck 3 layers — 1×1 Conv (dimensionality reduction) → 3×3 Conv → 1×1 Conv (restore dimensions) for deeper networks to cut cost and keep the depth.
+Many modern architectures like Faster R-CNN, Mask R-CNN and feature pyramid networks (FPN) still consider ResNet as the backbone of choice.
